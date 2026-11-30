@@ -3,28 +3,29 @@ import {
   LogOut, ChevronRight, BookOpen, ShieldAlert, ShoppingCart, Map, X, Wallet,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import type { Role } from '../../data/mock'
-import { canView, type ModuleKey } from '../../lib/permissions'
+import type { PermissionKey } from '../../lib/permissions'
+import { usePermissions } from '../../lib/PermissionsContext'
 
 interface NavItem {
   key: string
   label: string
   Icon: LucideIcon
-  module: ModuleKey
+  /** El ítem se muestra si el usuario tiene este permiso. */
+  permission: PermissionKey
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { key: 'unidades', label: 'Territorio y cultivo', Icon: Map, module: 'territory' },
-  { key: 'actividades', label: 'Actividades', Icon: ClipboardList, module: 'activities' },
-  { key: 'tratamientos', label: 'Control fitosanitario', Icon: ShieldAlert, module: 'phytosanitary' },
-  { key: 'sensores', label: 'Sensores', Icon: Radio, module: 'sensors' },
-  { key: 'inventario', label: 'Inventario', Icon: Package, module: 'inventory' },
-  { key: 'cosechas', label: 'Producción y cosecha', Icon: BarChart3, module: 'production' },
-  { key: 'ventas', label: 'Ventas', Icon: ShoppingCart, module: 'sales' },
-  { key: 'finanzas', label: 'Finanzas y metas', Icon: Wallet, module: 'finance' },
-  { key: 'usuarios', label: 'Usuarios', Icon: Users, module: 'users' },
-  { key: 'wiki', label: 'Wiki EPA', Icon: BookOpen, module: 'wiki' },
-  { key: 'reportes', label: 'Reportes', Icon: BarChart3, module: 'reports' },
+  { key: 'unidades', label: 'Territorio y cultivo', Icon: Map, permission: 'territorio.ver' },
+  { key: 'actividades', label: 'Actividades', Icon: ClipboardList, permission: 'actividades.ver' },
+  { key: 'tratamientos', label: 'Control fitosanitario', Icon: ShieldAlert, permission: 'fitosanitario.ver' },
+  { key: 'sensores', label: 'Sensores', Icon: Radio, permission: 'sensores.ver' },
+  { key: 'inventario', label: 'Inventario', Icon: Package, permission: 'inventario.ver' },
+  { key: 'cosechas', label: 'Producción y cosecha', Icon: BarChart3, permission: 'produccion.ver' },
+  { key: 'ventas', label: 'Ventas', Icon: ShoppingCart, permission: 'ventas.ver' },
+  { key: 'finanzas', label: 'Finanzas y metas', Icon: Wallet, permission: 'finanzas.ver' },
+  { key: 'usuarios', label: 'Usuarios', Icon: Users, permission: 'usuarios.ver' },
+  { key: 'wiki', label: 'Wiki EPA', Icon: BookOpen, permission: 'wiki.ver' },
+  { key: 'reportes', label: 'Reportes', Icon: BarChart3, permission: 'reportes.ver' },
 ]
 
 const BOTTOM_ITEMS = [
@@ -38,7 +39,6 @@ const GENERAL_KEYS = ['unidades', 'inventario', 'finanzas', 'usuarios', 'wiki', 
 const CROP_KEYS = ['unidades', 'actividades', 'tratamientos', 'sensores', 'cosechas', 'ventas']
 
 interface SidebarProps {
-  role: Role
   page: string
   /** Hay un cultivo activo: el menú cambia al modo cultivo. */
   cropMode?: boolean
@@ -48,10 +48,11 @@ interface SidebarProps {
   onClose: () => void
 }
 
-export default function Sidebar({ role, page, cropMode = false, open, onNavigate, onLogout, onClose }: SidebarProps) {
+export default function Sidebar({ page, cropMode = false, open, onNavigate, onLogout, onClose }: SidebarProps) {
+  const can = usePermissions()
   const dashboardActive = page === 'dashboard'
   const visibleKeys = cropMode ? CROP_KEYS : GENERAL_KEYS
-  const items = NAV_ITEMS.filter(item => visibleKeys.includes(item.key) && canView(role, item.module))
+  const items = NAV_ITEMS.filter(item => visibleKeys.includes(item.key) && can(item.permission))
 
   return (
     <aside

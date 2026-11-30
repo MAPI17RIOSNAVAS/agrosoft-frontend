@@ -5,12 +5,17 @@ import { useBreadcrumbExtra, useUrlTab } from '../lib/breadcrumb'
 import ProgramsTab from '../components/usuarios/ProgramsTab'
 import UserForm from '../components/usuarios/UserForm'
 import UsersTab from '../components/usuarios/UsersTab'
+import PermissionsTab from '../components/usuarios/PermissionsTab'
 import type { UserRecord } from '../data/usuarios'
 import * as usuariosService from '../services/usuarios'
 import { loadResponsables } from '../services/territorio'
 
-type Section = 'usuarios' | 'programas'
-const SECTION_DEFS = [{ id: 'usuarios' as const, label: 'Usuarios', crumb: 'Listado' }, { id: 'programas' as const, label: 'Programas' }]
+type Section = 'usuarios' | 'programas' | 'permisos'
+const SECTION_DEFS = [
+  { id: 'usuarios' as const, label: 'Usuarios', crumb: 'Listado' },
+  { id: 'programas' as const, label: 'Programas' },
+  { id: 'permisos' as const, label: 'Permisos' },
+]
 
 interface UsuariosProps {
   isAdmin: boolean
@@ -63,7 +68,7 @@ export default function Usuarios({ isAdmin, currentUserId }: UsuariosProps) {
     )
   }
 
-  const tabs: [Section, string][] = [['usuarios', 'Usuarios'], ['programas', 'Programas']]
+  const tabs: [Section, string][] = [['usuarios', 'Usuarios'], ['programas', 'Programas'], ['permisos', 'Permisos']]
 
   return (
     <div>
@@ -88,6 +93,8 @@ export default function Usuarios({ isAdmin, currentUserId }: UsuariosProps) {
         <UsersTab users={users} onReload={reload} currentUserId={currentUserId} onNew={() => setCreating(true)} onToast={flash} />
           {loaded && users.length === 0 && <p className="mt-3 text-center text-xs text-slate-400">No hay usuarios registrados.</p>}
         </>
+      ) : section === 'permisos' ? (
+        <PermissionsTab users={users} onToast={flash} />
       ) : (
         <div>
           <div className="mb-3 flex justify-end">

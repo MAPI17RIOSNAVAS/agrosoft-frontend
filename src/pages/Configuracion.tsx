@@ -1,26 +1,36 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Toast } from '../components/ui'
+import { loadPreferences, savePreferences, type NotificationCategory } from '../services/notificaciones'
 import { SettingRow, SettingsSection, Toggle, settingSaveBtn, settingSelect } from '../components/configuracion/settings'
-
-const NOTIFICATIONS = [
-  { key: 'incidencias', label: 'Incidencias activas', sub: 'Cuando se registre o actualice una incidencia' },
-  { key: 'tratamientos', label: 'Tratamientos próximos a vencer', sub: 'Recordatorio 2 días antes del vencimiento' },
-  { key: 'inventario', label: 'Inventario bajo', sub: 'Cuando un ítem baje del stock mínimo' },
-  { key: 'sensores', label: 'Alertas de sensores', sub: 'Cuando una lectura esté fuera del rango' },
-  { key: 'tareas', label: 'Recordatorios de tareas', sub: 'Notificación cuando venza una tarea asignada' },
-  { key: 'email', label: 'Notificaciones por correo', sub: 'Recibir alertas críticas en el correo registrado' },
-] as const
-
-type NotificationKey = (typeof NOTIFICATIONS)[number]['key']
 
 export default function Configuracion({ isAdmin }: { isAdmin: boolean }) {
   const [toast, setToast] = useState('')
-  const [notif, setNotif] = useState<Record<NotificationKey, boolean>>({
-    incidencias: true, tratamientos: true, inventario: true, sensores: true, tareas: false, email: true,
-  })
+  const [categories, setCategories] = useState<NotificationCategory[]>([])
+  const [notifState, setNotifState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [savingNotif, setSavingNotif] = useState(false)
   const [system, setSystem] = useState({ maintenance: false, backup: true, audit: true })
 
   const flash = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 3000) }
+
+  useEffect(() => {
+    let cancelled = false
+    loadPreferences()
+      .then(loaded => { if (!cancelled) { setCategories(loaded); setNotifState('ready') } })
+      .catch(() => { if (!cancelled) setNotifState('error') })
+    return () => { cancelled = true }
+  }, [])
+
+  const saveNotifications = async () => {
+    setSavingNotif(true)
+    try {
+      setCategories(await savePreferences(categories.filter(c => !c.activa).map(c => c.clave)))
+      flash('Configuración de notificaciones guardada')
+    } catch (e) {
+      flash(e instanceof Error ? e.message : 'No se pudo guardar la configuración de notificaciones')
+    } finally {
+      setSavingNotif(false)
+    }
+  }
 
   return (
     <div className="mx-auto max-w-[760px]">
@@ -41,12 +51,14 @@ export default function Configuracion({ isAdmin }: { isAdmin: boolean }) {
 
       <SettingsSection title="Notificaciones">
         <p className="mb-4 mt-0 text-[13px] text-[#9FA1A2]">Elige qué alertas deseas recibir en el sistema.</p>
-        {NOTIFICATIONS.map(n => (
-          <SettingRow key={n.key} label={n.label} sub={n.sub}>
-            <Toggle label={n.label} checked={notif[n.key]} onChange={v => setNotif(prev => ({ ...prev, [n.key]: v }))} />
+        {notifState === 'loading' && <p className="m-0 py-3 text-[13px] text-[#9FA1A2]">Cargando…</p>}
+        {notifState === 'error' && <p role="alert" className="m-0 py-3 text-[13px] text-red-600">No se pudieron cargar tus preferencias de notificación.</p>}
+        {categories.map(c => (
+          <SettingRow key={c.clave} label={c.titulo} sub={c.descripcion}>
+            <Toggle label={c.titulo} checked={c.activa} onChange={v => setCategories(prev => prev.map(x => (x.clave === c.clave ? { ...x, activa: v } : x)))} />
           </SettingRow>
         ))}
-        <div className="mt-2 text-right"><button onClick={() => flash('Configuración de notificaciones guardada')} className={settingSaveBtn}>Guardar</button></div>
+        <div className="mt-2 text-right"><button onClick={saveNotifications} disabled={notifState !== 'ready' || savingNotif} className={`${settingSaveBtn} disabled:opacity-50`}>{savingNotif ? 'Guardando…' : 'Guardar'}</button></div>
       </SettingsSection>
 
       {isAdmin && (

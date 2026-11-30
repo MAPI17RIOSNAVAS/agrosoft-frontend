@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import type { Role } from '../data/mock'
 import { Plus } from 'lucide-react'
+import { usePermissions } from '../lib/PermissionsContext'
 import { Toast } from '../components/ui'
 import { useBreadcrumbExtra } from '../lib/breadcrumb'
 import type { CropScope } from '../lib/cropScope'
@@ -19,7 +19,6 @@ import { loadEpas } from '../services/wiki'
 
 interface ControlFitosanitarioProps {
   tab: ControlTab
-  role: Role
   userName: string
   userId: string
   onTabChange: (tab: ControlTab) => void
@@ -32,11 +31,12 @@ interface ControlFitosanitarioProps {
 
 const PRIMARY_BTN = 'inline-flex min-h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-deep px-[13px] text-[11px] font-bold text-white'
 
-export default function ControlFitosanitario({ tab, role, userName, userId, onTabChange, scope = null, crops, people }: ControlFitosanitarioProps) {
-  const canCreate = role === 'admin' || role === 'productor'
-  const canEdit = canCreate
-  const canDelete = role === 'admin'
-  const canApprove = role === 'admin'
+export default function ControlFitosanitario({ tab, userName, userId, onTabChange, scope = null, crops, people }: ControlFitosanitarioProps) {
+  const can = usePermissions()
+  const canCreate = can('fitosanitario.crear')
+  const canEdit = can('fitosanitario.editar')
+  const canDelete = can('fitosanitario.eliminar')
+  const canApprove = can('fitosanitario.aprobar')
 
   const [incidences, setIncidences] = useState<Incidencia[]>([])
   const [treatments, setTreatments] = useState<TreatmentRecord[]>([])

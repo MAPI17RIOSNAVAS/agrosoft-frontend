@@ -3,7 +3,7 @@ import { Pause, Play, Plus } from 'lucide-react'
 import '../styles/sensores.css'
 import { useBreadcrumbExtra, useUrlTab } from '../lib/breadcrumb'
 import type { CropScope } from '../lib/cropScope'
-import type { Role } from '../data/mock'
+import { usePermissions } from '../lib/PermissionsContext'
 import type { CultivoUnidad, Lote, Sublote, UnidadProductiva } from '../data/territorio'
 import type { IotConfig, LiveSensor, SensorAlert, SensorStatus, SensorTab, SensorTypeRecord } from '../data/sensores'
 import AlertsScreen from '../components/sensores/AlertsScreen'
@@ -33,7 +33,6 @@ const TITLES: Record<SensorTab, [string, string]> = {
 const REFRESH_SECONDS = 15
 
 interface SensoresProps {
-  role: Role
   canManage: boolean
   /** Cultivo activo: solo se muestran los sensores y alertas de ese cultivo. */
   scope?: CropScope | null
@@ -43,8 +42,11 @@ interface SensoresProps {
   cultivos: CultivoUnidad[]
 }
 
-export default function Sensores({ role, canManage, scope = null, units, lotes, sublotes, cultivos }: SensoresProps) {
-  const visibleTabs = role === 'productor' || role === 'aprendiz' ? TAB_ITEMS.filter(t => t.id !== 'connection') : TAB_ITEMS
+export default function Sensores({ canManage, scope = null, units, lotes, sublotes, cultivos }: SensoresProps) {
+  const can = usePermissions()
+  const canSeeTypes = can('sensores.tipos')
+  // Conexión es de quien gestiona sensores; Tipos de sensor, de quien tiene el permiso de verlos.
+  const visibleTabs = TAB_ITEMS.filter(t => (t.id === 'connection' ? canManage : t.id === 'types' ? canSeeTypes : true))
   const [activeTab, setActiveTab] = useUrlTab<SensorTab>(visibleTabs.map(t => ({ id: t.id, label: t.label, crumb: t.label })), 'monitoring')
   const [showRegister, setShowRegister] = useState(false)
   const [editingSensor, setEditingSensor] = useState<LiveSensor | null>(null)
@@ -86,7 +88,7 @@ export default function Sensores({ role, canManage, scope = null, units, lotes, 
 
   // Carga inicial: sensores, alertas, tipos y conexión
   useEffect(() => {
-    Promise.all([refreshLive(), sensoresService.loadSensorTypes().then(setTypes), loadConfig()])
+    Promise.all([refreshLive(), canSeeTypes ? sensoresService.loadSensorTypes().then(setTypes) : Promise.resolve(), loadConfig()])
       .catch(fail)
       .finally(() => setLoaded(true))
   // eslint-disable-next-line react-hooks/exhaustive-deps

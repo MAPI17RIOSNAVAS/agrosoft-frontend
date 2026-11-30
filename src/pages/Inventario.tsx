@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { ArrowLeftRight, Plus } from 'lucide-react'
 import type { Role } from '../data/mock'
 import type { InventoryItem, InventoryTab, MovementType } from '../data/inventario'
-import InventoryTabs, { INVENTORY_TABS } from '../components/inventario/InventoryTabs'
+import InventoryTabs, { inventoryTabsFor } from '../components/inventario/InventoryTabs'
 import { useBreadcrumbExtra, useUrlTab } from '../lib/breadcrumb'
+import { usePermissions } from '../lib/PermissionsContext'
 import ItemsList from '../components/inventario/ItemsList'
 import MovementsScreen from '../components/inventario/MovementsScreen'
 import ReservationsScreen from '../components/inventario/ReservationsScreen'
@@ -19,7 +20,6 @@ type View = { name: 'home' } | { name: 'form'; itemId?: string } | { name: 'deta
 interface InventarioProps {
   items: InventoryItem[]
   role: Role
-  canWrite: boolean
   onItemsChange: (items: InventoryItem[]) => void
   onOpenActivities: () => void
   /** Vuelve a cargar los ítems desde el backend (tras un movimiento cambia el stock). */
@@ -28,16 +28,19 @@ interface InventarioProps {
   reservations: ReservationSummary
 }
 
-export default function Inventario({ items, role, canWrite, onItemsChange, onOpenActivities, onReload, unitNames, reservations }: InventarioProps) {
+export default function Inventario({ items, role, onItemsChange, onOpenActivities, onReload, unitNames, reservations }: InventarioProps) {
+  const can = usePermissions()
   const [view, setView] = useState<View>({ name: 'home' })
-  const [tab, setTab] = useUrlTab<InventoryTab>(INVENTORY_TABS, 'items')
+  const tabs = inventoryTabsFor(can)
+  const [tab, setTab] = useUrlTab<InventoryTab>(tabs, 'items')
   const [movementItemId, setMovementItemId] = useState('in-1')
   const [movementType, setMovementType] = useState<MovementType>('entrada')
 
-  const canCreate = canWrite
-  const canEdit = canWrite
-  const canDelete = role === 'admin'
-  const hideValue = role === 'productor' || role === 'aprendiz'
+  const canCreate = can('inventario.crear')
+  const canEdit = can('inventario.editar')
+  const canDelete = can('inventario.eliminar')
+  // Costos y valor del inventario: solo quien ve las finanzas.
+  const hideValue = !can('finanzas.ver')
 
   const openMovement = (itemId = 'in-1', type: MovementType = 'entrada') => {
     setMovementItemId(itemId)
@@ -58,7 +61,7 @@ export default function Inventario({ items, role, canWrite, onItemsChange, onOpe
     const editing = items.find(i => i.id === view.itemId)
     return (
       <div>
-        <InventoryTabs active="items" onChange={goHome} />
+        <InventoryTabs active="items" onChange={goHome} tabs={tabs} />
         <ItemForm
           items={items}
           editing={editing}
@@ -102,7 +105,7 @@ export default function Inventario({ items, role, canWrite, onItemsChange, onOpe
         />
       )}
 
-      <InventoryTabs active={tab} onChange={setTab} />
+      <InventoryTabs active={tab} onChange={setTab} tabs={tabs} />
 
       {tab === 'items' && (
         <ItemsList

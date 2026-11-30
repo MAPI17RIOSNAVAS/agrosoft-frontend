@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import FacturaPublica from './pages/FacturaPublica'
 import { DEFAULT_ROUTE_KEY, matchRoute, pathFor } from './lib/routes'
 import { MOCK_USERS, type User } from './data/mock'
 import type { CultivoUnidad, Lote, Sublote, UnidadProductiva } from './data/territorio'
-import { canWrite } from './lib/permissions'
+import { makeCan } from './lib/permissions'
+import { PermissionsProvider } from './lib/PermissionsContext'
+import * as permisosService from './services/permisos'
 import type { CropScope } from './lib/cropScope'
 import AppLayout from './components/layout/AppLayout'
 import Login from './pages/Login'
@@ -21,6 +23,8 @@ import Usuarios from './pages/Usuarios'
 import Wiki from './pages/Wiki'
 import Perfil from './pages/Perfil'
 import Configuracion from './pages/Configuracion'
+import Notificaciones from './pages/Notificaciones'
+import * as notificacionesService from './services/notificaciones'
 import Reportes from './pages/Reportes'
 import type { MetaProduccion, Transaccion } from './data/finanzas'
 import Ventas from './pages/Ventas'
@@ -70,6 +74,24 @@ export default function App() {
   const [cultivos, setCultivos] = useState<CultivoUnidad[]>([])
   const [activities, setActivities] = useState<Actividad[]>([])
   const [apiError, setApiError] = useState('')
+  const [unreadCount, setUnreadCount] = useState(0)
+  // Permisos del usuario según la base de datos (rol_permisos + usuario_permisos). null = aún cargando.
+  const [permissionKeys, setPermissionKeys] = useState<string[] | null>(null)
+  const can = useMemo(() => makeCan(permissionKeys ?? []), [permissionKeys])
+
+  useEffect(() => {
+    if (!user) { setPermissionKeys(null); return }
+    let cancelled = false
+    // Se recargan cada minuto: un cambio de permisos hecho por el administrador se refleja sin cerrar sesión.
+    // Si falla la primera carga se queda sin permisos (falla cerrado); si falla una recarga se conservan los anteriores.
+    const refresh = (first: boolean) =>
+      permisosService.loadMyPermissions()
+        .then(keys => { if (!cancelled) setPermissionKeys(keys) })
+        .catch(() => { if (!cancelled && first) { setPermissionKeys([]); setApiError('No se pudieron cargar tus permisos. Cierra sesión e ingresa de nuevo.') } })
+    refresh(true)
+    const timer = window.setInterval(() => refresh(false), 60_000)
+    return () => { cancelled = true; window.clearInterval(timer) }
+  }, [user])
 
   useEffect(() => {
     if (!user) return
@@ -92,6 +114,15 @@ export default function App() {
       })
       .catch(error => { if (!cancelled) setApiError(error instanceof Error ? error.message : 'No se pudo cargar el territorio.') })
     return () => { cancelled = true }
+  }, [user])
+
+  // Contador de la campana: se consulta al entrar y cada minuto (las alertas de sensores llegan solas).
+  useEffect(() => {
+    if (!user) { setUnreadCount(0); return }
+    const refresh = () => notificacionesService.loadUnreadCount().then(setUnreadCount).catch(() => undefined)
+    refresh()
+    const timer = window.setInterval(refresh, 60_000)
+    return () => window.clearInterval(timer)
   }, [user])
 
   useEffect(() => {
@@ -253,6 +284,9 @@ export default function App() {
 
   if (!user) return <Login onLogin={login} onRegister={register} />
 
+  // Hasta conocer los permisos no se muestra nada: evita que aparezcan botones o menús que luego desaparecen.
+  if (permissionKeys === null) return <div role="status" className="flex h-screen items-center justify-center text-sm text-slate-500">Cargando…</div>
+
   // Rutas desconocidas, «/» y grupos del menú redirigen a su pantalla por defecto.
   if (!match || match.route.redirectTo) return <Navigate to={match?.route.redirectTo ?? pathFor(DEFAULT_ROUTE_KEY)} replace />
 
@@ -312,10 +346,11 @@ export default function App() {
 
   const renderPage = () => {
     if ((CONTROL_PAGES as string[]).includes(page)) {
+      // Sin permiso para la bandeja de aprobaciones (p. ej. el aprendiz): si llega por URL, vuelve a Contingencias.
+      if (page === 'aprobaciones' && !can('fitosanitario.crear')) return <Navigate to={pathFor('incidencias')} replace />
       return (
         <ControlFitosanitario
           tab={page as ControlTab}
-          role={user.rol}
           userName={`${user.nombre} ${user.apellido}`}
           userId={user.id}
           onTabChange={tab => setPage(tab)}
@@ -336,7 +371,7 @@ export default function App() {
             onNew={() => setPage('unidades-nueva')}
             onBackToList={() => setPage('unidades')}
             units={unitsWithTotals}
-            canCreate={canWrite(user.rol, 'territory')}
+            canCreate={can('territorio.crear')}
             onUnitsChange={changeUnits}
             onOpenUnit={unit => { setUnitNotice(''); goUnit(unit.id) }}
           />
@@ -350,9 +385,9 @@ export default function App() {
             lotes={lotes}
             sublotes={sublotes}
             cultivos={cultivos}
-            canCreate={canWrite(user.rol, 'territory')}
-            canEdit={canWrite(user.rol, 'territory')}
-            canDelete={user.rol === 'admin'}
+            canCreate={can('territorio.crear')}
+            canEdit={can('territorio.editar')}
+            canDelete={can('territorio.eliminar')}
             onDelete={removeTerritorio}
             onUnitChange={updated => changeUnits(units.map(u => (u.id === updated.id ? updated : u)))}
             onLotsChange={changeLots}
@@ -367,13 +402,12 @@ export default function App() {
           />
         )
       case 'sensores':
-        return <Sensores role={user.rol} canManage={user.rol === 'admin'} scope={cropContext} units={units} lotes={lotes} sublotes={sublotes} cultivos={cultivos} />
+        return <Sensores canManage={can('sensores.gestionar')} scope={cropContext} units={units} lotes={lotes} sublotes={sublotes} cultivos={cultivos} />
       case 'inventario':
         return (
           <Inventario
             items={inventoryItems}
             role={user.rol}
-            canWrite={canWrite(user.rol, 'inventory')}
             onItemsChange={changeItems}
             onReload={reloadItems}
             reservations={actividadesService.buildReservations(activities, inventoryItems)}
@@ -387,8 +421,8 @@ export default function App() {
             key={pendingHarvest?.cropId ?? 'free'}
             harvests={harvests}
             sales={sales}
-            canEdit={canWrite(user.rol, 'production')}
-            canDelete={user.rol === 'admin'}
+            canEdit={can('produccion.editar')}
+            canDelete={can('produccion.eliminar')}
             pending={pendingHarvest}
             crops={cultivos.filter(c => c.estado !== 'cancelado').map(c => describeCrop(c))}
             defaultResponsible={userName}
@@ -416,10 +450,10 @@ export default function App() {
             sales={sales}
             clients={clients}
             harvests={harvests}
-            admin={user.rol === 'admin'}
-            canCreate={canWrite(user.rol, 'sales')}
-            canEdit={canWrite(user.rol, 'sales')}
-            canDelete={user.rol === 'admin'}
+            admin={can('finanzas.ver')}
+            canCreate={can('ventas.crear')}
+            canEdit={can('ventas.editar')}
+            canDelete={can('ventas.eliminar')}
             onCreateSale={createSale}
             onPay={paySale}
             onAnnul={annulSale}
@@ -433,8 +467,8 @@ export default function App() {
             transactions={transactions}
             goals={goals}
             userName={userName}
-            canCreate={canWrite(user.rol, 'finance')}
-            canDefineGoals={user.rol === 'admin'}
+            canCreate={can('finanzas.crear')}
+            canDefineGoals={can('finanzas.definir_metas')}
             units={units.map(u => ({ id: u.id, nombre: u.nombre }))}
             activities={activities.map(a => ({ id: a.id, label: `${a.nombre} · ${a.fecha}` }))}
             supplies={inventoryItems.map(i => ({ id: i.id, label: i.name }))}
@@ -445,7 +479,7 @@ export default function App() {
           />
         )
       case 'usuarios':
-        return <Usuarios isAdmin={user.rol === 'admin'} currentUserId={user.id} />
+        return <Usuarios isAdmin={can('usuarios.ver')} currentUserId={user.id} />
       case 'perfil': {
         return (
           <Perfil
@@ -466,16 +500,18 @@ export default function App() {
           />
         )
       }
+      case 'notificaciones':
+        return <Notificaciones onUnreadChange={setUnreadCount} />
       case 'configuracion':
         return <Configuracion isAdmin={user.rol === 'admin'} />
       case 'wiki':
-        return <Wiki canCreate={canWrite(user.rol, 'wiki')} canEdit={canWrite(user.rol, 'wiki')} canDelete={user.rol === 'admin'} />
+        return <Wiki canCreate={can('wiki.crear')} canEdit={can('wiki.editar')} canDelete={can('wiki.eliminar')} />
       case 'reportes':
         return <Reportes data={{ units, lotes, cultivos, harvests, sales, items: inventoryItems }} />
       case 'actividades':
         return (
           <Actividades
-            canCreate={canWrite(user.rol, 'activities')}
+            canCreate={can('actividades.crear')}
             activities={activities}
             crops={cultivos
               .filter(c => c.estado === 'activo' || c.estado === 'en_desarrollo')
@@ -497,10 +533,11 @@ export default function App() {
   }
 
   return (
+    <PermissionsProvider value={can}>
     <AppLayout
       user={user}
       page={page}
-      unreadCount={3}
+      unreadCount={unreadCount}
       cropContext={cropContext}
       onChangeCrop={() => { setActiveCropId(null); setPage('unidades') }}
       // Entrar a Territorio o al Dashboard desde el menú sale del cultivo activo y vuelve al modo general.
@@ -510,5 +547,6 @@ export default function App() {
       <Toast message={apiError} />
       {renderPage()}
     </AppLayout>
+    </PermissionsProvider>
   )
 }

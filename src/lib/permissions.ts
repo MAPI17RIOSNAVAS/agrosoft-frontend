@@ -1,28 +1,35 @@
 import type { Role } from '../data/mock'
 
-export type ModuleKey =
-  | 'users' | 'territory' | 'activities' | 'inventory' | 'production'
-  | 'sales' | 'finance' | 'sensors' | 'wiki' | 'phytosanitary' | 'reports'
+/**
+ * Los permisos NO se definen aquí: viven en la base de datos (tablas rol_permisos y usuario_permisos)
+ * y el backend los entrega con GET /permisos/mios al iniciar sesión. Este archivo solo nombra las claves
+ * que existen (para que un error de escritura no compile) y da el helper `can`.
+ */
+export type PermissionKey =
+  | 'usuarios.ver' | 'usuarios.crear' | 'usuarios.editar' | 'usuarios.eliminar'
+  | 'territorio.ver' | 'territorio.crear' | 'territorio.editar' | 'territorio.eliminar'
+  | 'actividades.ver' | 'actividades.crear' | 'actividades.editar'
+  | 'inventario.ver' | 'inventario.crear' | 'inventario.editar' | 'inventario.eliminar'
+  | 'produccion.ver' | 'produccion.crear' | 'produccion.editar' | 'produccion.eliminar'
+  | 'ventas.ver' | 'ventas.crear' | 'ventas.editar' | 'ventas.eliminar'
+  | 'finanzas.ver' | 'finanzas.crear' | 'finanzas.definir_metas'
+  | 'sensores.ver' | 'sensores.tipos' | 'sensores.gestionar'
+  | 'wiki.ver' | 'wiki.crear' | 'wiki.editar' | 'wiki.eliminar'
+  | 'fitosanitario.ver' | 'fitosanitario.crear' | 'fitosanitario.editar' | 'fitosanitario.eliminar' | 'fitosanitario.aprobar'
+  | 'reportes.ver'
 
-const MODULES_BY_ROLE: Record<Role, ModuleKey[]> = {
-  admin: ['users', 'territory', 'activities', 'inventory', 'production', 'sales', 'finance', 'sensors', 'wiki', 'phytosanitary', 'reports'],
-  productor: ['territory', 'activities', 'inventory', 'production', 'sales', 'sensors', 'wiki', 'phytosanitary', 'reports'],
-  aprendiz: ['territory', 'activities', 'inventory', 'production', 'sensors', 'wiki', 'phytosanitary'],
+export type Can = (key: PermissionKey) => boolean
+
+/** Sin permisos cargados todo está denegado (falla cerrado). */
+export const NO_PERMISSIONS: Can = () => false
+
+export const makeCan = (keys: Iterable<string>): Can => {
+  const granted = new Set(keys)
+  return key => granted.has(key)
 }
-
-export const canView = (role: Role, module: ModuleKey) => MODULES_BY_ROLE[role].includes(module)
 
 export const ROLE_LABEL: Record<Role, string> = {
   admin: 'Administrador',
   aprendiz: 'Aprendiz',
   productor: 'Encargado técnico',
-}
-
-const TECHNICAL_WRITABLE: ModuleKey[] = ['territory', 'activities', 'inventory', 'production', 'sales', 'wiki', 'phytosanitary', 'reports']
-
-/** Crear/editar: administrador en todos sus módulos, encargado técnico en los editables, aprendiz nunca. */
-export const canWrite = (role: Role, module: ModuleKey) => {
-  if (role === 'admin') return canView(role, module)
-  if (role === 'productor') return TECHNICAL_WRITABLE.includes(module)
-  return false
 }

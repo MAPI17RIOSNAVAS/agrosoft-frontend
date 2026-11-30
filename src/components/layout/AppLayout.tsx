@@ -36,7 +36,6 @@ export default function AppLayout({ user, page, unreadCount = 0, cropContext = n
         <div className="fixed inset-0 z-[999] bg-slate-900/45 backdrop-blur-[2px]" onClick={() => setMobileOpen(false)} />
       )}
       <Sidebar
-        role={user.rol}
         page={NAV_ALIAS[page] ?? page}
         cropMode={Boolean(cropContext)}
         open={mobileOpen}
