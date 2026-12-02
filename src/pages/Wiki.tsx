@@ -4,6 +4,7 @@ import { FormField, Modal, Toast, compactInputClass, secondaryButtonClass } from
 import EpaFormModal from '../components/wiki/EpaFormModal'
 import EpaView from '../components/wiki/EpaView'
 import EpaTable from '../components/wiki/EpaTable'
+import CatalogoAgrovision from '../components/wiki/CatalogoAgrovision'
 import { useBreadcrumbExtra } from '../lib/breadcrumb'
 import { MONTHS_LONG, SEASONS, type CatalogItem, type Epa } from '../data/wiki'
 import * as wikiService from '../services/wiki'
@@ -31,6 +32,7 @@ export default function Wiki({ canCreate, canEdit, canDelete }: WikiProps) {
   const [deleteId, setDeleteId] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState('')
   const [toast, setToast] = useState('')
+  const [tab, setTab] = useState('propias')
   useBreadcrumbExtra(selected ? [{ label: selected.nombre }] : [], () => setSelected(null))
 
   const flash = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 3000) }
@@ -128,10 +130,18 @@ export default function Wiki({ canCreate, canEdit, canDelete }: WikiProps) {
       </div>
     )
   }
+    const tabs = (
+    <div className="mb-4 flex gap-2">
+      <button onClick={() => setTab('propias')} className={secondaryButtonClass}>Mis fichas</button>
+      <button onClick={() => setTab('agrovision')} className={secondaryButtonClass}>Catálogo AgroVisión</button>
+    </div>
+  )
 
+  if (tab === 'agrovision') return <div>{tabs}<CatalogoAgrovision /></div>
   return (
     <div>
       <Toast message={toast} />
+            {tabs}
 
       <div className="mb-5">
         <h2 className="m-0 font-display text-xl font-bold text-brand-700">Wiki EPA</h2>
