@@ -57,6 +57,7 @@ export default function ItemsList({ items, canCreate, canEdit, canDelete, hideVa
   const valueOf = (item: InventoryItem) => (item.type === 'insumo' ? item.stockPresentations * item.presentationPrice : item.acquisitionCost ?? 0)
   const totalValue = items.reduce((sum, item) => sum + valueOf(item), 0)
   const reserved = items.filter(i => i.type === 'insumo').reduce((sum, i) => sum + i.reserved, 0)
+  const lowStock = items.filter(item => itemStatus(item) === 'Bajo mínimo')
 
   const header = (key: string, label: string, options: FilterOption[]) => (
     <FilterHeader label={label} options={options} value={filters[key]} onChange={v => setFilter(key, v)} open={openFilter === key} onToggle={() => toggle(key)} onClose={() => setOpenFilter(null)} />
@@ -64,16 +65,21 @@ export default function ItemsList({ items, canCreate, canEdit, canDelete, hideVa
 
   return (
     <>
-      {canCreate && (
+      {canCreate && lowStock.length > 0 && (
         <div className="mb-[15px] grid grid-cols-2 gap-2.5 max-sm:grid-cols-1">
-          <StockAlert text="Semilla de frijol cargamento bajo el mínimo" onClick={() => onMovement('in-4', 'entrada')} />
-          <StockAlert text="Insecticida biológico sin disponible" onClick={() => onMovement('in-5', 'entrada')} />
+          {lowStock.map(item => (
+            <StockAlert
+              key={item.id}
+              text={`${item.name} ${item.stockUse - item.reserved <= 0 ? 'sin disponible' : 'bajo el mínimo'}`}
+              onClick={() => onMovement(item.id, 'entrada')}
+            />
+          ))}
         </div>
       )}
 
       <div className={`mb-[15px] grid gap-[11px] max-lg:grid-cols-2 max-sm:grid-cols-1 ${hideValue ? 'grid-cols-3' : 'grid-cols-4'}`}>
         {!hideValue && <Kpi label="Valor del inventario" value={money(totalValue)} />}
-        <Kpi label="Insumos bajo mínimo" value="2" color="#b91c1c" />
+        <Kpi label="Insumos bajo mínimo" value={String(lowStock.length)} color={lowStock.length > 0 ? '#b91c1c' : undefined} />
         <Kpi label="Stock reservado" value={`${num(reserved)} unidades de uso`} />
         <Kpi label="Herramientas y activos" value={String(items.filter(i => i.type !== 'insumo').length)} />
       </div>

@@ -16,6 +16,10 @@ interface WikiProps {
 }
 
 const select = `${compactInputClass} cursor-pointer`
+const WIKI_TABS = [
+  { id: 'propias', label: 'Mis fichas' },
+  { id: 'agrovision', label: 'Catálogo AgroVisión' },
+]
 
 export default function Wiki({ canCreate, canEdit, canDelete }: WikiProps) {
   const [epas, setEpas] = useState<Epa[]>([])
@@ -130,18 +134,27 @@ export default function Wiki({ canCreate, canEdit, canDelete }: WikiProps) {
       </div>
     )
   }
-    const tabs = (
-    <div className="mb-4 flex gap-2">
-      <button onClick={() => setTab('propias')} className={secondaryButtonClass}>Mis fichas</button>
-      <button onClick={() => setTab('agrovision')} className={secondaryButtonClass}>Catálogo AgroVisión</button>
-    </div>
+
+  // Mismo estilo de pestañas que Inventario
+  const tabs = (
+    <nav className="mb-[18px] flex w-full flex-wrap gap-6 border-b border-slate-200">
+      {WIKI_TABS.map(({ id, label }) => (
+        <button
+          key={id}
+          onClick={() => setTab(id)}
+          className={`min-h-9 border-0 border-b-2 bg-transparent px-px pb-2.5 text-xs font-semibold ${tab === id ? 'border-deep text-deep' : 'border-transparent text-slate-500'}`}
+        >
+          {label}
+        </button>
+      ))}
+    </nav>
   )
 
   if (tab === 'agrovision') return <div>{tabs}<CatalogoAgrovision /></div>
   return (
     <div>
       <Toast message={toast} />
-            {tabs}
+      {tabs}
 
       <div className="mb-5">
         <h2 className="m-0 font-display text-xl font-bold text-brand-700">Wiki EPA</h2>
