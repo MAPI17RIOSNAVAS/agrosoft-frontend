@@ -19,12 +19,6 @@ export const MOCK_USERS: User[] = [
   { id: '3', nombre: 'Andrés', apellido: 'Torres', correo: 'aprendiz@agrosoft.co', rol: 'aprendiz', password: 'Agrosoft1' },
 ]
 
-export const DASHBOARD_KPIS = {
-  unidades: 4,
-  contingencias: 2,
-  tratamientos: 3,
-}
-
 export const SENSOR_ALERTS_BY_LOT = [
   { lote: 'Lote 1A', sobreMaximo: 2, bajoMinimo: 1 },
   { lote: 'Lote 2A', sobreMaximo: 1, bajoMinimo: 3 },

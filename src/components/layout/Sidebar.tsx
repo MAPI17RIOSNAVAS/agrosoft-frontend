@@ -33,8 +33,9 @@ const BOTTOM_ITEMS = [
   { key: 'perfil', label: 'Mi Perfil', Icon: User },
 ]
 
-/** Sin cultivo activo (modo general) solo se ven estas secciones. */
-const GENERAL_KEYS = ['unidades', 'inventario', 'finanzas', 'usuarios', 'wiki', 'reportes']
+/** Sin cultivo activo (modo general) solo se ven estas secciones. Producción y ventas también están aquí
+ * para vender las cosechas de cultivos ya finalizados (con esos ya no se puede "trabajar"). */
+const GENERAL_KEYS = ['unidades', 'inventario', 'cosechas', 'ventas', 'finanzas', 'usuarios', 'wiki', 'reportes']
 /** Con un cultivo activo, el menú pasa a las secciones que trabajan sobre ese cultivo. */
 const CROP_KEYS = ['unidades', 'actividades', 'tratamientos', 'sensores', 'cosechas', 'ventas']
 

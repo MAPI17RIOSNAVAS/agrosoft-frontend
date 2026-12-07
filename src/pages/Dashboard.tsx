@@ -2,32 +2,84 @@ import {
   Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart,
   ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
+import { useEffect, useState } from 'react'
 import { AlertTriangle, ClipboardList, FlaskConical, Sprout } from 'lucide-react'
 import type { User } from '../data/mock'
+// Los gráficos de sensores siguen con datos de demostración hasta conectar los sensores reales.
 import {
-  DASHBOARD_KPIS, LATEST_SENSOR_VALUES, REALTIME_SENSOR_DATA, SENSOR_ALERTS_BY_LOT, SENSOR_CONNECTION,
+  LATEST_SENSOR_VALUES, REALTIME_SENSOR_DATA, SENSOR_ALERTS_BY_LOT, SENSOR_CONNECTION,
 } from '../data/mock'
+import type { UnidadProductiva } from '../data/territorio'
+import type { Actividad } from '../data/actividades'
+import { usePermissions } from '../lib/PermissionsContext'
+import * as fitoService from '../services/fitosanitario'
 import KpiCard from '../components/dashboard/KpiCard'
 import SectionCard from '../components/dashboard/SectionCard'
 import SensorValueCard from '../components/dashboard/SensorValueCard'
 
 interface DashboardProps {
   user: User
+  units: UnidadProductiva[]
+  activities: Actividad[]
   onNavigate: (page: string) => void
 }
+
+/** Cifras reales de las tarjetas. `null` = todavía cargando o sin permiso para verlas. */
+interface Counts {
+  unidades: number
+  actividades: number
+  actividadesPendientes: number
+  contingenciasActivas: number | null
+  tratamientosActivos: number | null
+}
+
+/** Cuenta los datos reales: unidades y actividades ya vienen cargadas; lo fitosanitario se consulta aquí. */
+function useCounts(units: UnidadProductiva[], activities: Actividad[]): Counts {
+  const can = usePermissions()
+  const canSeeFito = can('fitosanitario.ver')
+  const [fito, setFito] = useState<{ contingencias: number | null; tratamientos: number | null }>({ contingencias: null, tratamientos: null })
+
+  useEffect(() => {
+    if (!canSeeFito) return
+    let cancelled = false
+    Promise.all([
+      fitoService.loadContingencias().catch(() => null),
+      fitoService.loadTratamientos().catch(() => null),
+    ]).then(([contingencias, tratamientos]) => {
+      if (cancelled) return
+      setFito({
+        // Activas = aún sin resolver ni cerrar.
+        contingencias: contingencias ? contingencias.filter(c => c.estado === 'activa' || c.estado === 'en_seguimiento').length : null,
+        // Activos = sin finalizar y no rechazados.
+        tratamientos: tratamientos ? tratamientos.filter(t => t.status !== 'finalizado' && t.approval !== 'rechazado').length : null,
+      })
+    })
+    return () => { cancelled = true }
+  }, [canSeeFito])
+
+  return {
+    unidades: units.length,
+    actividades: activities.length,
+    actividadesPendientes: activities.filter(a => a.estado !== 'completada').length,
+    contingenciasActivas: fito.contingencias,
+    tratamientosActivos: fito.tratamientos,
+  }
+}
+
+const show = (value: number | null) => (value === null ? '—' : value)
 
 const TOOLTIP_STYLE = { fontSize: 11, borderRadius: 8 }
 const legendLabel = (text: string) => <span style={{ color: '#111827' }}>{text}</span>
 
-function AdminDashboard({ onNavigate }: Pick<DashboardProps, 'onNavigate'>) {
+function AdminDashboard({ counts, onNavigate }: { counts: Counts; onNavigate: (page: string) => void }) {
   const totalSensors = SENSOR_CONNECTION.reduce((sum, s) => sum + s.value, 0)
 
   return (
     <div>
       <div className="mb-[18px] grid grid-cols-3 gap-4 max-lg:grid-cols-2 max-sm:grid-cols-1">
-        <KpiCard underlineLabel Icon={Sprout} label="Unidades Productivas" value={DASHBOARD_KPIS.unidades} onClick={() => onNavigate('unidades')} />
-        <KpiCard underlineLabel Icon={AlertTriangle} label="Contingencias Activas" value={DASHBOARD_KPIS.contingencias} onClick={() => onNavigate('incidencias')} />
-        <KpiCard underlineLabel Icon={FlaskConical} label="Tratamientos activos" value={DASHBOARD_KPIS.tratamientos} onClick={() => onNavigate('tratamientos')} />
+        <KpiCard underlineLabel Icon={Sprout} label="Unidades Productivas" value={counts.unidades} onClick={() => onNavigate('unidades')} />
+        <KpiCard underlineLabel Icon={AlertTriangle} label="Contingencias Activas" value={show(counts.contingenciasActivas)} onClick={() => onNavigate('incidencias')} />
+        <KpiCard underlineLabel Icon={FlaskConical} label="Tratamientos activos" value={show(counts.tratamientosActivos)} onClick={() => onNavigate('tratamientos')} />
       </div>
 
       <div className="grid grid-cols-2 gap-[18px] max-lg:grid-cols-1">
@@ -97,17 +149,17 @@ function AdminDashboard({ onNavigate }: Pick<DashboardProps, 'onNavigate'>) {
   )
 }
 
-function SimpleDashboard({ user, onNavigate }: DashboardProps) {
+function SimpleDashboard({ user, counts, onNavigate }: { user: User; counts: Counts; onNavigate: (page: string) => void }) {
   const kpis = user.rol === 'aprendiz'
     ? [
-        { Icon: ClipboardList, label: 'Mis tareas pendientes', value: 3, page: 'actividades' },
-        { Icon: Sprout, label: 'Mis unidades', value: 2, page: 'unidades' },
-        { Icon: AlertTriangle, label: 'Incidencias registradas', value: 2, page: 'incidencias' },
+        { Icon: ClipboardList, label: 'Actividades pendientes', value: counts.actividadesPendientes, page: 'actividades' },
+        { Icon: Sprout, label: 'Unidades productivas', value: counts.unidades, page: 'unidades' },
+        { Icon: AlertTriangle, label: 'Contingencias activas', value: show(counts.contingenciasActivas), page: 'incidencias' },
       ]
     : [
-        { Icon: Sprout, label: 'Mis unidades', value: DASHBOARD_KPIS.unidades, page: 'unidades' },
-        { Icon: ClipboardList, label: 'Actividades', value: 5, page: 'actividades' },
-        { Icon: AlertTriangle, label: 'Incidencias', value: 5, page: 'incidencias' },
+        { Icon: Sprout, label: 'Unidades productivas', value: counts.unidades, page: 'unidades' },
+        { Icon: ClipboardList, label: 'Actividades', value: counts.actividades, page: 'actividades' },
+        { Icon: AlertTriangle, label: 'Contingencias activas', value: show(counts.contingenciasActivas), page: 'incidencias' },
       ]
   return (
     <div className="grid grid-cols-3 gap-3.5 max-lg:grid-cols-2 max-sm:grid-cols-1">
@@ -116,6 +168,9 @@ function SimpleDashboard({ user, onNavigate }: DashboardProps) {
   )
 }
 
-export default function Dashboard(props: DashboardProps) {
-  return props.user.rol === 'admin' ? <AdminDashboard onNavigate={props.onNavigate} /> : <SimpleDashboard {...props} />
+export default function Dashboard({ user, units, activities, onNavigate }: DashboardProps) {
+  const counts = useCounts(units, activities)
+  return user.rol === 'admin'
+    ? <AdminDashboard counts={counts} onNavigate={onNavigate} />
+    : <SimpleDashboard user={user} counts={counts} onNavigate={onNavigate} />
 }

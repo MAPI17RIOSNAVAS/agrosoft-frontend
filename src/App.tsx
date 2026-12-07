@@ -362,7 +362,7 @@ export default function App() {
     }
     switch (page) {
       case 'dashboard':
-        return <Dashboard user={user} onNavigate={setPage} />
+        return <Dashboard user={user} units={units} activities={activities} onNavigate={setPage} />
       case 'unidades':
       case 'unidades-nueva':
         return (
