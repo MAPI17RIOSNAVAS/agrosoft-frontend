@@ -7,6 +7,13 @@ import type { Notificacion } from '../services/notificaciones'
 interface NotificacionesProps {
   /** Avisa al layout cuántas quedan sin leer para actualizar la campana. */
   onUnreadChange: (count: number) => void
+  /** Abre otra sección de la app (para los avisos que llevan a una acción). */
+  onNavigate: (page: string) => void
+}
+
+/** Avisos que llevan a una sección donde hay que hacer algo. */
+const ACCIONES: Record<string, { label: string; page: string }> = {
+  usuario_por_aprobar: { label: 'Ir a Usuarios', page: 'usuarios' },
 }
 
 function timeAgo(iso: string | null) {
@@ -19,7 +26,7 @@ function timeAgo(iso: string | null) {
   return new Date(iso).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
-export default function Notificaciones({ onUnreadChange }: NotificacionesProps) {
+export default function Notificaciones({ onUnreadChange, onNavigate }: NotificacionesProps) {
   const [items, setItems] = useState<Notificacion[]>([])
   const [loading, setLoading] = useState(true)
   const [onlyUnread, setOnlyUnread] = useState(false)
@@ -84,6 +91,14 @@ export default function Notificaciones({ onUnreadChange }: NotificacionesProps) 
                     <span className="mt-1 block text-[11px] text-slate-400">{timeAgo(n.fecha)}</span>
                   </span>
                 </button>
+                {n.tipo && ACCIONES[n.tipo] && (
+                  <button
+                    onClick={() => { open(n); onNavigate(ACCIONES[n.tipo!].page) }}
+                    className="shrink-0 self-center rounded-lg border-0 bg-brand-700 px-3 py-1.5 text-xs font-bold text-white"
+                  >
+                    {ACCIONES[n.tipo].label}
+                  </button>
+                )}
                 <button onClick={() => remove(n)} aria-label="Eliminar notificación" className="flex size-8 shrink-0 items-center justify-center rounded-lg border-0 bg-transparent text-slate-400 hover:bg-slate-100 hover:text-red-600">
                   <Trash2 size={14} />
                 </button>

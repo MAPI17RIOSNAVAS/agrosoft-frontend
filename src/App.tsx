@@ -501,7 +501,7 @@ export default function App() {
         )
       }
       case 'notificaciones':
-        return <Notificaciones onUnreadChange={setUnreadCount} />
+        return <Notificaciones onUnreadChange={setUnreadCount} onNavigate={setPage} />
       case 'configuracion':
         return <Configuracion isAdmin={user.rol === 'admin'} />
       case 'wiki':
