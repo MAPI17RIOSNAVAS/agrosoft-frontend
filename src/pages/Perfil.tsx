@@ -5,6 +5,7 @@ import type { Role } from '../data/mock'
 import { ROL_LABEL } from '../data/usuarios'
 import { Chip, PasswordField, ReadonlyField, TextField } from '../components/perfil/fields'
 import PhotoModal from '../components/perfil/PhotoModal'
+import TelegramCard from '../components/perfil/TelegramCard'
 
 export interface ProfileData {
   nombre: string
@@ -183,6 +184,9 @@ export default function Perfil({ profile, onSave, onPhotoChange, onChangePasswor
               </div>
             )}
           </section>
+
+          {/* Telegram: no está en el prototipo de Figma; igual a la tarjeta del escritorio, para obtener el código del bot */}
+          <TelegramCard onAviso={flash} />
         </main>
       </div>
 
