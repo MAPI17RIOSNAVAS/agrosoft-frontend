@@ -14,6 +14,8 @@ interface CropsTabProps {
   canDelete?: boolean
   onDelete?: (crop: CultivoUnidad) => void
   onAdd: () => void
+  /** Abre el formulario para editar los datos del cultivo. */
+  onEdit?: (crop: CultivoUnidad) => void
   /** Vuelve a dejar activo un cultivo finalizado, para seguir trabajando con él. */
   onReopen?: (crop: CultivoUnidad) => void
   onFinish: (crop: CultivoUnidad) => void
@@ -24,7 +26,7 @@ interface CropsTabProps {
 /** Solo se trabaja sobre cultivos vigentes. */
 const canWorkOn = (crop: CultivoUnidad) => crop.estado === 'activo' || crop.estado === 'en_desarrollo'
 
-export default function CropsTab({ crops, lots, sublots, canCreate, canEdit, canDelete = false, onDelete, onAdd, onReopen, onFinish, onWork }: CropsTabProps) {
+export default function CropsTab({ crops, lots, sublots, canCreate, canEdit, canDelete = false, onDelete, onAdd, onEdit, onReopen, onFinish, onWork }: CropsTabProps) {
   const [selected, setSelected] = useState<CultivoUnidad | null>(null)
 
   return (
@@ -67,6 +69,9 @@ export default function CropsTab({ crops, lots, sublots, canCreate, canEdit, can
                 </div>
                 <div className="mt-[15px] flex flex-wrap gap-2">
                   <button onClick={() => setSelected(crop)} className={smallOutlineClass}>Ver detalle</button>
+                  {canEdit && onEdit && (
+                    <button onClick={() => onEdit(crop)} className={smallOutlineClass}>Editar</button>
+                  )}
                   {canEdit && crop.estado !== 'finalizado' && (
                     <button onClick={() => onFinish(crop)} className={`${smallOutlineClass} border-brand-200 text-brand-700`}>Finalizar</button>
                   )}
@@ -107,6 +112,11 @@ export default function CropsTab({ crops, lots, sublots, canCreate, canEdit, can
               <Info label="Estado" value={ESTADOS_CULTIVO.find(s => s.value === selected.estado)?.label ?? selected.estado} />
             </div>
             {selected.descripcion && <p className="mb-0 mt-[18px] border-t border-slate-200 pt-3.5 text-xs leading-[1.55] text-slate-500">{selected.descripcion}</p>}
+            {canEdit && onEdit && (
+              <div className="mt-[18px] flex justify-end border-t border-slate-200 pt-3.5">
+                <button onClick={() => { onEdit(selected); setSelected(null) }} className="inline-flex min-h-[38px] items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600">Editar cultivo</button>
+              </div>
+            )}
             {canEdit && selected.estado === 'finalizado' && onReopen && (
               <div className="mt-[18px] flex flex-col items-end gap-1.5 border-t border-slate-200 pt-3.5">
                 <p className="m-0 text-[11.5px] text-slate-500">Este cultivo está finalizado. Reábrelo para registrar actividades y seguir trabajando con él.</p>

@@ -55,6 +55,7 @@ export default function DetalleUnidad({
   useBreadcrumbLabel(unit.nombre)
   const [expanded, setExpanded] = useState<Record<string, boolean>>({ 'lot-1': true, 'lot-2': true, 'lot-3': true })
   const [editingLot, setEditingLot] = useState<Lote | undefined>()
+  const [editingCrop, setEditingCrop] = useState<CultivoUnidad | undefined>()
   const [parentLotId, setParentLotId] = useState('')
   const [toast, setToast] = useState(initialNotice)
   // Sublote recién guardado por el que se ofrece registrar un cultivo, y lote/sublote que el formulario trae preseleccionados.
@@ -77,7 +78,7 @@ export default function DetalleUnidad({
   const screenLabel =
     screen === 'lot-form' ? (editingLot ? 'Editar lote' : 'Registrar lote')
       : screen === 'sublot-form' ? 'Registrar sublote'
-        : screen === 'crop-form' ? 'Agregar cultivo'
+        : screen === 'crop-form' ? (editingCrop ? 'Editar cultivo' : 'Agregar cultivo')
           : screen === 'unit-edit' ? 'Editar unidad' : null
   useBreadcrumbExtra(screenLabel ? [{ label: screenLabel }] : [], () => setScreen('detail'))
 
@@ -108,8 +109,14 @@ export default function DetalleUnidad({
     setCropPrompt(null)
     setScreen('crop-form')
   }
-  const closeCropForm = () => { setCropPreset(null); setScreen('detail') }
-  const saveCrop = (crop: CultivoUnidad) => {
+  const closeCropForm = () => { setCropPreset(null); setEditingCrop(undefined); setScreen('detail') }
+  const saveCrop = (crop: CultivoUnidad, motivo?: string) => {
+    if (editingCrop) {
+      onCropsChange(cultivos.map(c => (c.id === crop.id ? crop : c)), motivo)
+      setEditingCrop(undefined)
+      setScreen('detail'); setTab('cultivos'); setToast('Cultivo actualizado')
+      return
+    }
     const fromSublotPrompt = Boolean(cropPreset)
     onCropsChange([crop, ...cultivos])
     setCropPreset(null)
@@ -132,7 +139,7 @@ export default function DetalleUnidad({
   if (screen === 'lot-form') return <LotForm unit={unit} initial={editingLot} onCancel={() => setScreen('detail')} onSave={saveLot} />
   if (screen === 'sublot-form') return <SublotForm unit={unit} lots={unitLots} initialLotId={parentLotId} onCancel={() => setScreen('detail')} onSave={saveSublot} />
   if (screen === 'crop-form') {
-    return <CropForm unit={unit} lots={unitLots} sublots={unitSublots} initialLotId={cropPreset?.loteId} initialSubloteId={cropPreset?.subloteId} lockLocation={Boolean(cropPreset)} onCancel={closeCropForm} onSave={saveCrop} />
+    return <CropForm unit={unit} lots={unitLots} sublots={unitSublots} initial={editingCrop} initialLotId={cropPreset?.loteId} initialSubloteId={cropPreset?.subloteId} lockLocation={Boolean(cropPreset)} onCancel={closeCropForm} onSave={saveCrop} />
   }
   if (screen === 'unit-edit') {
     return (
@@ -244,7 +251,7 @@ export default function DetalleUnidad({
               onMap={() => setTab('mapa')}
             />
           )}
-          {tab === 'cultivos' && <CropsTab crops={unitCrops} lots={unitLots} sublots={unitSublots} canCreate={canCreate} canEdit={canEdit} canDelete={canDelete} onDelete={crop => setDeleting({ kind: 'cultivo', id: crop.id, nombre: crop.nombre })} onAdd={() => setScreen('crop-form')} onReopen={reopenCrop} onFinish={finishCrop} onWork={onWorkOnCrop} />}
+          {tab === 'cultivos' && <CropsTab crops={unitCrops} lots={unitLots} sublots={unitSublots} canCreate={canCreate} canEdit={canEdit} canDelete={canDelete} onDelete={crop => setDeleting({ kind: 'cultivo', id: crop.id, nombre: crop.nombre })} onAdd={() => { setEditingCrop(undefined); setScreen('crop-form') }} onEdit={crop => { setEditingCrop(crop); setScreen('crop-form') }} onReopen={reopenCrop} onFinish={finishCrop} onWork={onWorkOnCrop} />}
           {tab === 'mapa' && <MapTab lots={unitLots} sublots={unitSublots} />}
           {tab === 'rotacion' && <RotationTab crops={unitCrops} lots={unitLots} />}
         </div>

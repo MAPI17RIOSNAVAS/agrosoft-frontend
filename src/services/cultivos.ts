@@ -43,6 +43,7 @@ export async function loadCultivos(lotes: Lote[]): Promise<CultivoUnidad[]> {
 const editable = (c: CultivoUnidad) => ({
   nombre: c.nombre, tipo: c.tipo, descripcion: c.descripcion ?? '', estado: c.estado,
   fechaSiembra: c.fechaSiembra, fechaFinalizacion: c.fechaFinalizacion ?? '', encargadoId: c.encargadoId ?? '',
+  imagen: c.imagen ?? '',
 })
 
 export async function syncCrops(prev: CultivoUnidad[], next: CultivoUnidad[], motivo = 'Actualización del cultivo'): Promise<IdMap> {
@@ -74,6 +75,8 @@ export async function syncCrops(prev: CultivoUnidad[], next: CultivoUnidad[], mo
         // null borra la fecha (al reabrir un cultivo); undefined la dejaría como está
         fechaFinalizacion: crop.fechaFinalizacion ?? null,
         encargadoId: crop.encargadoId ? Number(crop.encargadoId) : undefined,
+        // Solo se envía la imagen si cambió: no se vuelve a subir la que ya está guardada
+        ...(before.imagen !== crop.imagen && crop.imagen ? { imgCultivo: crop.imagen } : {}),
         motivo,
       })
     }
