@@ -4,6 +4,7 @@ import type { User } from '../../data/mock'
 import Sidebar from './Sidebar'
 import Header from './Header'
 import LogoutModal from './LogoutModal'
+import ChatAssistant from './ChatAssistant'
 import { BreadcrumbProvider } from '../../lib/breadcrumb'
 import { NAV_ALIAS } from '../../lib/routes'
 
@@ -66,6 +67,9 @@ export default function AppLayout({ user, page, unreadCount = 0, cropContext = n
           <div className="animate-fade-in">{children}</div>
         </main>
       </div>
+
+      {/* Asistente virtual flotante (bot de n8n a través del backend), disponible para todos los roles */}
+      <ChatAssistant />
 
       {logoutOpen && <LogoutModal onCancel={() => setLogoutOpen(false)} onConfirm={onLogout} />}
     </div>
